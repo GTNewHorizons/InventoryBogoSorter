@@ -39,7 +39,7 @@ public final class VendingMachineCompat {
 
     public static boolean canUseTeamWallet(EntityPlayerMP player) {
         Team team = TeamManager.getTeamByPlayer(player.getUniqueID());
-        return team != null && (VMConfig.team.soloTeam || team.getMembers()
+        return team != null && (VMConfig.team.allowSoloTeamWallet || team.getMembers()
             .size() > 1);
     }
 
