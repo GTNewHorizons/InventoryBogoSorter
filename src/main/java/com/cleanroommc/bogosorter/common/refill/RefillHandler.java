@@ -229,12 +229,11 @@ public class RefillHandler {
     }
 
     private void refillItem(ItemStack refill, int refillIndex) {
-        ItemStack current = null;
-        if (!this.swapItems) current = getItem(this.hotbarIndex);
+        ItemStack current = getItem(this.hotbarIndex);
         setAndSyncSlot(hotbarIndex, refill.copy());
-        setAndSyncSlot(refillIndex, swapItems ? brokenItem.copy() : null);
+        setAndSyncSlot(refillIndex, swapItems ? current : null);
         player.inventoryContainer.detectAndSendChanges();
-        if (current != null) {
+        if (!swapItems && current != null) {
             // the broken item replaced itself with something
             // insert the item into another slot to prevent it from being lost
             this.inventory.addItemStackToInventory(current);
