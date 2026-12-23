@@ -1,9 +1,12 @@
 package com.cleanroommc.bogosorter.common.dropoff;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
+import com.cleanroommc.bogosorter.BogoSortAPI;
 import com.cleanroommc.bogosorter.common.PinnedSlots;
 import com.cleanroommc.bogosorter.common.config.BogoSorterConfig;
 import com.cleanroommc.bogosorter.compat.Mods;
@@ -67,6 +70,7 @@ public class DropOffHandler {
             : InventoryManager.Slots.PLAYER_INVENTORY_FIRST;
         for (int i = startIndex; i < playerStacks.length; ++i) {
             if (PinnedSlots.isPinned(inventoryManager.getPlayer(), i)) continue;
+            if (playerStacks[i] != null && isLocked(i)) continue;
             if (Mods.Backhand.isLoaded() && i == offhandSlot) {
                 // Dont take the offhand item
                 continue;
@@ -91,6 +95,17 @@ public class DropOffHandler {
                 }
             }
         }
+    }
+
+    // Checks if the open GUI locks this player slot.
+    private boolean isLocked(int index) {
+        EntityPlayer player = inventoryManager.getPlayer();
+        for (Slot slot : player.openContainer.inventorySlots) {
+            if (BogoSortAPI.isPlayerSlot(slot) && slot.getSlotIndex() == index && !slot.canTakeStack(player)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
