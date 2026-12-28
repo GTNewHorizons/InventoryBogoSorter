@@ -43,7 +43,10 @@ public class CRefill implements IPacket {
 
     @Override
     public IPacket executeServer(NetHandlerPlayServer handler) {
-        if (BogoSorterConfig.enableAutoRefill_server && stack != null && this.index >= 0 && this.index < 9) {
+        // shouldHandleRefill rejects open GUIs.
+        if (BogoSorterConfig.enableAutoRefill_server && RefillHandler.shouldHandleRefill(handler.playerEntity, stack)
+            && this.index >= 0
+            && this.index < 9) {
             new RefillHandler(
                 this.index,
                 this.stack,
