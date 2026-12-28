@@ -64,7 +64,7 @@ public class ShortcutHandler {
         if (SlotDummyOrCrafting(currentSlot)) {
             return;
         }
-        if (!currentSlot.getHasStack()) return;
+        if (!currentSlot.getHasStack() || !currentSlot.canTakeStack(player)) return;
         amount = Math.min(amount, stack.getMaxStackSize());
         ItemStack toInsert = stack.copy();
         toInsert.stackSize = (amount);
@@ -172,7 +172,9 @@ public class ShortcutHandler {
             if (PinnedSlots.isPinned(player, container, slot1, backpackPins)
                 && slot1.getSlotNumber() != slot.getSlotNumber()) continue;
             Slot realSlot = container.getSlot(slot1.getSlotNumber());
-            if (realSlot == null || !realSlot.getHasStack() || SlotDummyOrCrafting(realSlot)) continue;
+            if (realSlot == null || !realSlot.getHasStack()
+                || SlotDummyOrCrafting(realSlot)
+                || !slot1.callCanTakeStack(player)) continue;
             ItemStack stackInSlot = slot1.callGetStack();
             if (stackInSlot == null || (sameItemOnly && !stackInSlot.isItemEqual(stack))) continue;
             ItemStack copy = stackInSlot.copy();
