@@ -348,28 +348,12 @@ public class SortHandler {
 
         for (SlotAccessor slot : slotGroup.getSlots()) {
             if (PinnedSlots.isPinned(player, container, slot, backpackPins)) continue;
-            /*
-             * Logic being used to check if we cannot access the slot:
-             * 1. Can the player take the stack?
-             * This usually returns true, but some slot implementations return false if the slot is empty.
-             * 2. Can we insert the current stack into the slot?
-             * This may seem roundabout, but this means that if it returns false, then most likely, the slot is
-             * always returning false.
-             * 3. Is the stack in the slot empty?
-             * If it is empty, some implementations return false for both above methods.
-             * Although this might risk changing actually inaccessible slots, most likely, those slots would not be
-             * empty.
-             * The slot should only be marked as inaccessible if all three conditions return false.
-             */
             Slot realSlot = container.getSlot(slot.getSlotNumber());
             if (realSlot != null && !realSlot.getHasStack() && slot.callGetStack() != null) continue;
 
-            boolean canTake = slot.callCanTakeStack(player);
-            boolean canInsert = (slot.callGetStack() != null) && slot.callIsItemValid(
-                slot.callGetStack()
-                    .copy());
-            boolean isEmpty = slot.callGetStack() == null;
-            if (canTake || canInsert || isEmpty) result.add(slot);
+            // Skip occupied slots the player cannot take from.
+            // Empty slots stay sortable because some implementations return false from canTakeStack when empty.
+            if (slot.callGetStack() == null || slot.callCanTakeStack(player)) result.add(slot);
         }
         return result;
 

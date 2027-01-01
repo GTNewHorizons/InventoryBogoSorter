@@ -32,6 +32,8 @@ public class CHotbarSwap implements IPacket {
 
     @Override
     public IPacket executeServer(NetHandlerPlayServer handler) {
+        // Only swap while no other GUI is open.
+        if (handler.playerEntity.openContainer != handler.playerEntity.inventoryContainer) return null;
         ItemStack[] mainInventory = handler.playerEntity.inventory.mainInventory;
         if (this.hotbarIndex < 0 || this.hotbarIndex >= mainInventory.length
             || this.swapIndex < 0
