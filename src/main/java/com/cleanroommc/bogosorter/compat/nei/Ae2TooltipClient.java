@@ -2,7 +2,9 @@ package com.cleanroommc.bogosorter.compat.nei;
 
 import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +16,7 @@ import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidStack;
@@ -35,6 +38,7 @@ import codechicken.nei.recipe.StackInfo;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import io.netty.buffer.Unpooled;
 
 public final class Ae2TooltipClient {
 
@@ -48,6 +52,8 @@ public final class Ae2TooltipClient {
     private static final int CLIENT_REQUESTS_PER_SECOND = 8;
     private static final int CLIENT_REQUEST_BURST = 16;
     private static final int MAX_BATCH_SIZE = 32;
+    // Leave room for the FML discriminator and custom-payload framing below the 32 KiB limit.
+    private static final int MAX_REQUEST_BYTES = 32000;
     private static final int MAX_CLIENT_CACHE_ENTRIES = 4096;
     private static final int MAX_FLUID_CACHE_ENTRIES = 1024;
     private static final int KIND_ITEM = 0;
@@ -122,6 +128,10 @@ public final class Ae2TooltipClient {
         entry.lastAccess = now;
         entry.hits++;
         cleanupClientCaches(now);
+
+        if (entry.tooLarge) {
+            return;
+        }
 
         if (entry.hasResponse && now - entry.responseTime <= ttlFor(entry)) {
             addResponseLine(tooltip, entry);
@@ -233,6 +243,12 @@ public final class Ae2TooltipClient {
             requestStack.stackSize = SINGLE_STACK_SIZE;
         }
 
+        // The same key always has the same size, so it was never sent before either
+        if (!fitsInPacket(requestStack, requestFluidStack, essentiaAspectTag)) {
+            entry.tooLarge = true;
+            return;
+        }
+
         REQUEST_KEYS.put(requestId, key);
         entry.pending = true;
         entry.amountKind = amountKind;
@@ -240,6 +256,20 @@ public final class Ae2TooltipClient {
         entry.nextRetryAt = now + REQUEST_TIMEOUT_MS;
 
         BATCH_QUEUE.put(key, new PendingRequest(requestId, requestStack, requestFluidStack, essentiaAspectTag));
+    }
+
+    /** Whether a request for this alone stays below the 32 KiB a client may send in one custom payload. */
+    private static boolean fitsInPacket(ItemStack stack, FluidStack fluidStack, String essentiaAspectTag) {
+        PacketBuffer buf = new PacketBuffer(Unpooled.buffer());
+        try {
+            // The real encoder, as the NBT gets compressed
+            new CAe2AmountBatchRequest(
+                Collections.singletonList(new CAe2AmountBatchRequest.Entry(0, stack, fluidStack, essentiaAspectTag)))
+                    .encode(buf);
+        } catch (IOException e) {
+            return false;
+        }
+        return buf.readableBytes() <= MAX_REQUEST_BYTES;
     }
 
     private static void flushPendingRequests(long now) {
@@ -645,6 +675,7 @@ public final class Ae2TooltipClient {
     private static final class Entry {
 
         private boolean pending;
+        private boolean tooLarge;
         private boolean hasResponse;
         private int status = Ae2Status.OK;
         private int amountKind;
